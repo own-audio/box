@@ -31,8 +31,11 @@ const SAVE_EVERY: Duration = Duration::from_secs(30);
 /// …and to the SD card only this often: pause, skip and stop save at once anyway, and a
 /// cheap card wears with every write. A power cut loses at most this much of a song.
 const PERSIST_EVERY: Duration = Duration::from_secs(120);
-/// Shorter listens are not worth a session in the statistics.
+/// Shorter listens are not worth a session in the statistics…
 const MIN_SESSION_SECS: f64 = 5.0;
+/// …but a skip is: a song skipped after two seconds is the clearest "not this one". The
+/// server tells an early skip from a late one by the seconds against the song's length.
+const MIN_SKIP_SECS: f64 = 1.0;
 /// "Shuffle my music" never ends: it starts with a draw this big, draws again when this few
 /// are left, and keeps this many played ones behind for "previous". The older ones are let
 /// go, so the queue stays short however long it plays.
@@ -1117,7 +1120,7 @@ impl Player {
     async fn listening_report(&self, q: &mut Queue, reason: &str) -> Option<Value> {
         let l = q.listening.take()?;
         // The server keeps no stations: radio is listened to, not reported.
-        if l.listened_secs < MIN_SESSION_SECS || l.track.stream.is_some() {
+        if !worth_reporting(reason, l.listened_secs, l.track.stream.is_some()) {
             return None;
         }
         let speed = self.property_f64("speed").await.unwrap_or(1.0);
@@ -1140,6 +1143,13 @@ impl Player {
         }]});
         Some(body)
     }
+}
+
+/// Whether a stretch of listening goes to the server. Radio never does: the server keeps no
+/// stations.
+fn worth_reporting(reason: &str, listened_secs: f64, station: bool) -> bool {
+    let min = if reason == "skipped" { MIN_SKIP_SECS } else { MIN_SESSION_SECS };
+    !station && listened_secs >= min
 }
 
 /// Whether a file stopped well before its length: the network dropped, not the end. The
@@ -1194,6 +1204,15 @@ mod tests {
             "image": null, "duration_secs": 180.0, "disc": null, "number": null,
         }))
         .unwrap()
+    }
+
+    #[test]
+    fn a_quick_skip_is_reported_and_a_quick_stop_is_not() {
+        assert!(worth_reporting("skipped", 2.0, false));
+        assert!(!worth_reporting("skipped", 0.5, false), "not heard at all");
+        assert!(!worth_reporting("stopped", 2.0, false));
+        assert!(worth_reporting("completed", 180.0, false));
+        assert!(!worth_reporting("skipped", 60.0, true), "a station is never reported");
     }
 
     #[test]

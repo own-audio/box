@@ -12,6 +12,11 @@ that version's section below as a GitHub Release.
 - A heart on the player: "Like" marks the song playing as a favourite, or takes the mark
   off, on the account listening; the apps show the same heart (the server's favourites).
   It shows for music only, not for books, episodes or stations.
+- Skips are reported however short: a song skipped (next, previous, or another entry of
+  the queue) after a second or two goes to the server as a skip, where before anything
+  under 5 seconds was dropped. The server tells an early skip from a late one by the
+  seconds against the song's length, as it does for the other apps; favourites and smart
+  playlists weigh them. Other short listens (a stop, a replace) still need 5 seconds.
 
 ### Changed
 
