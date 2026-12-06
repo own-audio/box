@@ -14,6 +14,11 @@ that version's section below as a GitHub Release.
   the box moves on to the next song, reported as a skip. The library and the rest of the
   family are untouched; the web app and the Mac list dislikes to take one back. Needs a
   server from 1.0.8. The heart and the thumb now show as icons only, to keep the row short.
+- The position bar in the player can be dragged: a knob follows the finger with the time
+  under it, and the song moves there when the finger lets go (a tap still jumps). The bar
+  takes no scrolling, keeps the dragged place until the seek lands, and answers the arrow
+  keys (10 s) and screen readers as a slider. The touch that wakes the screen still does
+  nothing.
 
 ## [1.0.0-beta.23] — 2026-12-06
 

@@ -405,7 +405,11 @@ dd { margin: 0; overflow-wrap: anywhere; }
 #np-bar::before { content: ""; position: absolute; }
 #np-bar { position: relative; }
 #np-bar { background: linear-gradient(var(--chip), var(--chip)) center / 100% 6px no-repeat; }
-#np-bar div { height: 6px; width: 0; background: var(--fg); border-radius: 3px; }
+#np-bar div { height: 6px; width: 0; background: var(--fg); border-radius: 3px; position: relative; }
+/* A finger drags the position, so the bar takes no scroll and shows a knob to hold. */
+#np-bar { touch-action: none; cursor: pointer; }
+#np-bar div::after { content: ""; position: absolute; right: -9px; top: -6px; width: 18px; height: 18px; border-radius: 50%; background: var(--fg); transition: transform .1s; }
+#np-bar.dragging div::after { transform: scale(1.4); }
 .np-times { display: flex; justify-content: space-between; font-size: 15px; color: var(--muted); }
 .np-controls { display: flex; gap: clamp(4px, 3vw, 24px); align-items: center; justify-content: center; margin-top: 4px; }
 .np-controls button.icon:not(.huge) { flex: 0 1 56px; min-width: 44px; }

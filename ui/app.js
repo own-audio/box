@@ -132,6 +132,7 @@ function showLike(tk) {
 
 /** The player's own action buttons; their labels change with the language. */
 function labelPlayer() {
+  $('np-bar').setAttribute('aria-label', t('Position in the song'));
   actify($('np-eq'), 'eq', t('Equalizer'));
   actify($('np-add'), 'playlist', t('To a playlist'));
   if (!$('np-queue').classList.contains('act')) actify($('np-queue'), 'queue', t('Queue'));
@@ -3541,8 +3542,14 @@ function renderNow(n, o) {
   setIcon($('nb-toggle'), playing ? 'pause' : 'play');
   setIcon($('np-toggle'), playing ? 'pause' : 'play');
   $('nb-progress').firstElementChild.style.width = `${frac * 100}%`;
-  $('np-bar').firstElementChild.style.width = `${frac * 100}%`;
-  $('np-pos').textContent = clock(n.position_secs);
+  // Under a dragging finger, and until the seek lands, the bar shows where it was taken.
+  if (!seek.drag && Date.now() > seek.holdUntil) {
+    $('np-bar').firstElementChild.style.width = `${frac * 100}%`;
+    $('np-pos').textContent = clock(n.position_secs);
+  }
+  $('np-bar').setAttribute('aria-valuenow', String(Math.round(n.position_secs || 0)));
+  $('np-bar').setAttribute('aria-valuemax', String(Math.round(n.duration_secs || 0)));
+  $('np-bar').setAttribute('aria-valuetext', `${clock(n.position_secs)} / ${clock(n.duration_secs)}`);
   $('np-dur').textContent = clock(n.duration_secs);
   actify($('np-queue'), 'queue', n.queue_length > 1 ? t('Queue · {i} of {n}', { i: n.index + 1, n: n.queue_length }) : t('Queue'));
   // Don't move the slider under a finger that is dragging it.
@@ -3705,11 +3712,44 @@ $('nb-toggle').addEventListener('click', toggleNow);
 $('np-toggle').addEventListener('click', toggleNow);
 $('nb-open').addEventListener('click', () => { $('nowplaying').hidden = false; });
 $('np-close').addEventListener('click', () => { $('nowplaying').hidden = true; });
-$('np-bar').addEventListener('click', (e) => {
+// The position bar: a tap jumps, a drag moves the knob and seeks where the finger lets go.
+const seek = { drag: false, holdUntil: 0, frac: 0 };
+function seekShow(e) {
+  const bar = $('np-bar');
+  const box = bar.getBoundingClientRect();
+  seek.frac = Math.min(1, Math.max(0, (e.clientX - box.left) / box.width));
+  bar.firstElementChild.style.width = `${seek.frac * 100}%`;
+  $('np-pos').textContent = clock(seek.frac * now.duration_secs);
+}
+function seekTo(secs) {
+  seek.holdUntil = Date.now() + 1500;
+  control('seek', { secs });
+}
+$('np-bar').addEventListener('pointerdown', (e) => {
   if (!now || !now.duration_secs) return;
-  const box = e.currentTarget.getBoundingClientRect();
-  const frac = Math.min(1, Math.max(0, (e.clientX - box.left) / box.width));
-  control('seek', { secs: frac * now.duration_secs });
+  seek.drag = true;
+  $('np-bar').classList.add('dragging');
+  $('np-bar').setPointerCapture(e.pointerId);
+  seekShow(e);
+});
+$('np-bar').addEventListener('pointermove', (e) => { if (seek.drag) seekShow(e); });
+$('np-bar').addEventListener('pointerup', (e) => {
+  if (!seek.drag) return;
+  seekShow(e);
+  seek.drag = false;
+  $('np-bar').classList.remove('dragging');
+  seekTo(seek.frac * now.duration_secs);
+});
+$('np-bar').addEventListener('pointercancel', () => {
+  seek.drag = false;
+  $('np-bar').classList.remove('dragging');
+});
+$('np-bar').addEventListener('keydown', (e) => {
+  if (!now || !now.duration_secs) return;
+  const step = { ArrowLeft: -10, ArrowRight: 10 }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  seekTo(Math.min(now.duration_secs, Math.max(0, (now.position_secs || 0) + step)));
 });
 
 // --- backlight --------------------------------------------------------------------

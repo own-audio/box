@@ -75,7 +75,7 @@ player. In beta: it runs every day on the three boxes below.
   Smart playlists, saved in the apps or from presets (a genre station among them), play
   with a fresh draw. Home starts with Shuffle all (the whole library at random), Favorites
   and the genre station, then what you left unfinished, playlists and recently added
-  albums. A heart on the player likes the song playing; a thumb down plays it less often and moves on. Play next, add to the queue,
+  albums. A heart on the player likes the song playing; a thumb down plays it less often and moves on. Drag the position bar to move in the song. Play next, add to the queue,
   play all by an artist, and an iPod-like letter strip for fast scrolling in A–Z
   lists.
 - **Audiobooks:** continue listening, all books, authors; resume at the saved second,
