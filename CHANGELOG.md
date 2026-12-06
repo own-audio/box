@@ -7,6 +7,14 @@ that version's section below as a GitHub Release.
 
 ## [Unreleased]
 
+### Added
+
+- "Not for me", a thumb down next to the heart on the player: the server plays the song
+  less often in this listener's mixes and smart playlists (wearing off over months), and
+  the box moves on to the next song, reported as a skip. The library and the rest of the
+  family are untouched; the web app and the Mac list dislikes to take one back. Needs a
+  server from 1.0.8. The heart and the thumb now show as icons only, to keep the row short.
+
 ## [1.0.0-beta.23] — 2026-12-06
 
 ### Added

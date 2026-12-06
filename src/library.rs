@@ -640,6 +640,13 @@ pub async fn set_favourite(auth: &Auth, track_id: &str, on: bool) -> anyhow::Res
     if on { auth.send_json(reqwest::Method::PUT, &path, &serde_json::json!({})).await } else { auth.delete(&path).await }
 }
 
+/// "Not for me": the server plays the song less often in this listener's mixes and smart
+/// playlists, wearing off over months. The library and everyone else are untouched.
+pub async fn dislike(auth: &Auth, track_id: &str) -> anyhow::Result<()> {
+    let path = format!("/api/v2/me/feedback/track/{}", encode(track_id));
+    auth.send_json(reqwest::Method::PUT, &path, &serde_json::json!({ "value": "dislike" })).await
+}
+
 /// The songs marked as favourites, in the server's order. The server lists only their ids,
 /// so each is looked up (a few at a time); the list is capped for the screen.
 pub async fn favourites(auth: &Arc<Auth>) -> anyhow::Result<Vec<Track>> {

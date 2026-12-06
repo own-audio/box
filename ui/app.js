@@ -57,6 +57,7 @@ const ICONS = {
   mic: '<path d="M12 2.5a3.5 3.5 0 0 1 3.5 3.5v5a3.5 3.5 0 0 1-7 0V6A3.5 3.5 0 0 1 12 2.5zM6 10.5h1.8a4.2 4.2 0 0 0 8.4 0H18a6 6 0 0 1-5.1 5.9V19H16v2H8v-2h3.1v-2.6A6 6 0 0 1 6 10.5z"/>',
   spark: '<path d="M12 2.5l2.1 7.4 7.4 2.1-7.4 2.1-2.1 7.4-2.1-7.4L2.5 12l7.4-2.1z"/>',
   heart: '<path d="M12 20.5 4.6 13.3a4.6 4.6 0 0 1 6.5-6.5l.9.9.9-.9a4.6 4.6 0 0 1 6.5 6.5z"/>',
+  dislike: '<path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.7a2 2 0 0 0-2 1.7l-1.4 9A2 2 0 0 0 4.3 15zM17 2h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
   heartline: '<path d="M12 20.5 4.6 13.3a4.6 4.6 0 0 1 6.5-6.5l.9.9.9-.9a4.6 4.6 0 0 1 6.5 6.5z" fill="none" stroke="currentColor" stroke-width="2"/>',
   pause: '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>',
   prev: '<path d="M6 6h2v12H6zM9.5 12l8.5 6V6z"/>',
@@ -107,6 +108,7 @@ let favLoading = false;
 function showLike(tk) {
   const b = $('np-like');
   b.hidden = !tk;
+  $('np-dislike').hidden = !tk;
   if (!tk) return;
   const who = (account && account.id) || '';
   if ((!favIds || favFor !== who) && !favLoading) {
@@ -122,6 +124,10 @@ function showLike(tk) {
   b.setAttribute('aria-pressed', on ? 'true' : 'false');
   actify(b, on ? 'heart' : 'heartline', t('Like'));
   b.disabled = !favIds;
+  const d = $('np-dislike');
+  d.hidden = false;
+  d.dataset.track = tk.id;
+  actify(d, 'dislike', t('Not for me'));
 }
 
 /** The player's own action buttons; their labels change with the language. */
@@ -3676,6 +3682,23 @@ $('np-like').addEventListener('click', async () => {
     if (on) favIds.delete(id); else favIds.add(id);
     showLike(now && now.track);
     toast(t(e.message));
+  }
+});
+// "Not for me" tells the server to pick the song less often for this listener, and moves
+// on: nobody wants to sit through what they just turned down.
+$('np-dislike').addEventListener('click', async () => {
+  const d = $('np-dislike');
+  const id = d.dataset.track;
+  if (!id || d.disabled) return;
+  d.disabled = true;
+  try {
+    await post('/api/library/dislike', { track_id: id });
+    toast(t('Played less often from now on.'));
+    if (now && now.track && now.track.id === id) await control('next');
+  } catch (e) {
+    toast(t(e.message));
+  } finally {
+    d.disabled = false;
   }
 });
 $('nb-toggle').addEventListener('click', toggleNow);

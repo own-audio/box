@@ -57,6 +57,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/library/favourites", get(lib_favourites))
         .route("/api/library/favourite-ids", get(lib_favourite_ids))
         .route("/api/library/favourite", post(lib_favourite))
+        .route("/api/library/dislike", post(lib_dislike))
         .route("/api/player/queue", get(player_queue))
         .route("/api/player/jump", post(player_jump))
         .route("/api/player/enqueue", post(player_enqueue))
@@ -304,6 +305,15 @@ struct FavouriteRequest {
 
 async fn lib_favourite(State(s): State<Arc<AppState>>, Json(req): Json<FavouriteRequest>) -> axum::response::Response {
     answer(library::set_favourite(&s.auth, &req.track_id, req.on).await.map(|()| json!({ "ok": true })))
+}
+
+#[derive(Deserialize)]
+struct DislikeRequest {
+    track_id: String,
+}
+
+async fn lib_dislike(State(s): State<Arc<AppState>>, Json(req): Json<DislikeRequest>) -> axum::response::Response {
+    answer(library::dislike(&s.auth, &req.track_id).await.map(|()| json!({ "ok": true })))
 }
 
 async fn lib_favourites(State(s): State<Arc<AppState>>) -> axum::response::Response {
