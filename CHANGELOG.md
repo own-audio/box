@@ -7,6 +7,8 @@ that version's section below as a GitHub Release.
 
 ## [Unreleased]
 
+## [1.0.0-beta.24] — 2026-12-06
+
 ### Added
 
 - "Not for me", a thumb down next to the heart on the player: the server plays the song
