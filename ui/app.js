@@ -459,15 +459,14 @@ function musicHome() {
   };
 }
 
-// The whole library, truly at random: songs nobody has played for years turn up next to
-// today's favourites. Guessing what plays before looking is half the fun.
+// The whole library, truly at random and without end: songs nobody has played for years
+// turn up next to today's favourites. Guessing what plays before looking is half the fun.
 async function shuffleAll() {
   try {
-    const tracks = await get('/api/library/random');
-    if (!tracks.length) { toast(t('No music in the library yet.')); return; }
-    await play({ tracks, start: 0 });
+    await post('/api/player/shuffle', {});
+    pollNow();
   } catch (e) {
-    toast(t("Can't play: {e}", { e: t(e.message) }));
+    toast(e.message === 'no music in the library' ? t('No music in the library yet.') : t("Can't play: {e}", { e: t(e.message) }));
   }
 }
 

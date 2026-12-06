@@ -52,7 +52,6 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/library/recent-albums", get(lib_recent_albums))
         .route("/api/library/smart-resolve", post(lib_smart_resolve))
         .route("/api/library/genres", get(lib_genres))
-        .route("/api/library/random", get(lib_random))
         .route("/api/library/playlists/{id}/remove", post(lib_playlist_remove))
         .route("/api/library/search", get(lib_search))
         .route("/api/library/favourites", get(lib_favourites))
@@ -125,6 +124,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/wifi/forget", post(wifi_forget))
         .route("/api/player", get(player_now))
         .route("/api/player/play", post(player_play))
+        .route("/api/player/shuffle", post(player_shuffle))
         .route("/api/player/toggle", post(player_toggle))
         .route("/api/player/pause", post(player_pause))
         .route("/api/player/next", post(player_next))
@@ -240,11 +240,6 @@ struct ResolveRequest {
 
 async fn lib_smart_resolve(State(s): State<Arc<AppState>>, Json(req): Json<ResolveRequest>) -> axum::response::Response {
     answer(library::resolve_rule(&s.auth, &req.rule).await)
-}
-
-/// "Shuffle my music": 200 tracks, about thirteen hours, so the queue doesn't end tonight.
-async fn lib_random(State(s): State<Arc<AppState>>) -> axum::response::Response {
-    answer(library::random_tracks(&s.auth, 200).await)
 }
 
 async fn lib_genres(State(s): State<Arc<AppState>>) -> axum::response::Response {
@@ -1343,6 +1338,12 @@ async fn player_play(State(s): State<Arc<AppState>>, Json(req): Json<PlayRequest
         s.player.mark_played(id).await;
     }
     answer(r.map(|()| json!({ "ok": true })))
+}
+
+/// "Shuffle my music": the whole library at random, drawn on as it plays.
+async fn player_shuffle(State(s): State<Arc<AppState>>) -> axum::response::Response {
+    own_turn(&s).await;
+    answer(s.player.shuffle_all().await.map(|()| json!({ "ok": true })))
 }
 
 /// The entry a playlist was left at: where it was, or where that track has moved to since

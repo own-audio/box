@@ -9,10 +9,12 @@ that version's section below as a GitHub Release.
 
 ### Added
 
-- **Shuffle my music** on the music home page: one tap plays 200 songs drawn from the
-  whole library truly at random (the server's random tracks, not a smart playlist), with
-  no weighting by plays or favourites and no rule against an artist twice. A new draw on
-  every tap.
+- **Shuffle my music** on the music home page: one tap plays the whole library truly at
+  random (the server's random tracks, not a smart playlist), with no weighting by plays or
+  favourites and no rule against an artist twice, and without end. It starts with 50
+  songs; when 10 are left the box draws 50 more, leaves out what the queue already holds
+  (unless the library is that small), and lets go of the played ones but the last 20, so
+  the queue stays short. It survives a restart like any queue.
 
 ### Changed
 

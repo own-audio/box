@@ -33,6 +33,12 @@ const SAVE_EVERY: Duration = Duration::from_secs(30);
 const PERSIST_EVERY: Duration = Duration::from_secs(120);
 /// Shorter listens are not worth a session in the statistics.
 const MIN_SESSION_SECS: f64 = 5.0;
+/// "Shuffle my music" never ends: it starts with a draw this big, draws again when this few
+/// are left, and keeps this many played ones behind for "previous". The older ones are let
+/// go, so the queue stays short however long it plays.
+const SHUFFLE_DRAW: u32 = 50;
+const SHUFFLE_REFILL_AT: usize = 10;
+const SHUFFLE_KEEP_PLAYED: usize = 20;
 
 /// When to stop for the night.
 #[derive(Debug, Clone, Copy)]
@@ -79,6 +85,10 @@ struct Queue {
     owner: Option<String>,
     /// The playlist the queue was started from, whose place is kept as it plays.
     source: Option<String>,
+    /// "Shuffle my music": the queue draws more as it nears its end.
+    shuffle: bool,
+    /// The last draw asked for, so a server out of reach is asked again only now and then.
+    shuffle_tried: Option<Instant>,
     /// Where in its file the entry playing began (0, or the place a book resumed at): an
     /// entry that ends without getting past it never played.
     entry_start: f64,
@@ -99,6 +109,8 @@ struct SavedQueue {
     position_secs: f64,
     #[serde(default)]
     source: Option<String>,
+    #[serde(default)]
+    shuffle: bool,
 }
 
 /// One person's player on this box, `users/<id>.json`: their queue, and their places in
@@ -238,6 +250,7 @@ impl Player {
             q.tracks = saved.tracks;
             q.index = saved.index;
             q.source = saved.source;
+            q.shuffle = saved.shuffle;
             q.restored = Some(saved.position_secs);
         }
     }
@@ -329,7 +342,8 @@ impl Player {
                 q.places = by_age.into_iter().collect();
             }
         }
-        let saved = SavedQueue { tracks: q.tracks.clone(), index: q.index, position_secs: position, source: q.source.clone() };
+        let saved =
+            SavedQueue { tracks: q.tracks.clone(), index: q.index, position_secs: position, source: q.source.clone(), shuffle: q.shuffle };
         self.write_listener(q, Some(saved));
     }
 
@@ -452,8 +466,59 @@ impl Player {
         q.tracks = tracks;
         q.index = start;
         q.source = source;
+        q.shuffle = false;
         q.sleep = None;
         self.load_from(&mut q, start_secs).await
+    }
+
+    /// "Shuffle my music": the whole library at random, without end (see `refill_shuffle`).
+    pub async fn shuffle_all(&self) -> anyhow::Result<()> {
+        let tracks = crate::library::random_tracks(&self.auth, SHUFFLE_DRAW).await?;
+        anyhow::ensure!(!tracks.is_empty(), "no music in the library");
+        let mut q = self.queue.lock().await;
+        self.leave(&mut q, "replaced").await;
+        q.tracks = tracks;
+        q.index = 0;
+        q.source = None;
+        q.shuffle = true;
+        q.shuffle_tried = None;
+        q.sleep = None;
+        self.load_from(&mut q, 0.0).await
+    }
+
+    /// Near the end of a shuffled queue, a new draw goes on its end and the played tracks
+    /// but the last few are let go. Asked outside the queue's lock, like the next entry.
+    async fn refill_shuffle(&self) {
+        let (have, owner) = {
+            let mut q = self.queue.lock().await;
+            let left = q.tracks.len().saturating_sub(q.index + 1);
+            if !q.shuffle || !(q.active || q.restored.is_some()) || left > SHUFFLE_REFILL_AT {
+                return;
+            }
+            if q.shuffle_tried.is_some_and(|t| t.elapsed() < Duration::from_secs(30)) {
+                return;
+            }
+            q.shuffle_tried = Some(Instant::now());
+            (q.tracks.iter().map(|t| t.id.clone()).collect::<std::collections::HashSet<_>>(), q.owner.clone())
+        };
+        let drawn = match crate::library::random_tracks(&self.auth, SHUFFLE_DRAW).await {
+            Ok(drawn) => drawn,
+            Err(err) => {
+                tracing::warn!(%err, "drawing more for the shuffle; trying again");
+                return;
+            }
+        };
+        // Not what the queue holds already; a small library repeats itself, though, and a
+        // song heard again beats the music stopping.
+        let (fresh, again): (Vec<Track>, Vec<Track>) = drawn.into_iter().partition(|t| !have.contains(&t.id));
+        let more = if fresh.is_empty() { again } else { fresh };
+        let mut q = self.queue.lock().await;
+        if !q.shuffle || q.owner != owner || more.is_empty() {
+            return;
+        }
+        extend_shuffle(&mut q, more);
+        let position = if q.active { q.last_position } else { q.restored.unwrap_or(0.0) };
+        self.persist(&mut q, position);
     }
 
     /// Loads the current entry and the one after it into mpv, replacing what was there.
@@ -818,6 +883,7 @@ impl Player {
         if self.step_locked().await? {
             self.prepare_next_unlocked().await;
         }
+        self.refill_shuffle().await;
         Ok(())
     }
 
@@ -1073,6 +1139,23 @@ fn ended_early(duration_secs: f64, reached_secs: f64) -> bool {
     duration_secs > 30.0 && reached_secs < duration_secs - 10.0
 }
 
+/// A new draw on the end of a shuffled queue; of the played tracks only the last few stay.
+fn extend_shuffle(q: &mut Queue, more: Vec<Track>) {
+    let had_next = q.index + 1 < q.tracks.len();
+    q.tracks.extend(more);
+    if q.index > SHUFFLE_KEEP_PLAYED {
+        let gone = q.index - SHUFFLE_KEEP_PLAYED;
+        q.tracks.drain(..gone);
+        q.index -= gone;
+    }
+    if q.active && !had_next {
+        // The tick puts the new next entry into mpv, for a gapless join.
+        q.next_missing = true;
+        q.next_tried = None;
+    }
+    q.shuffle_tried = None;
+}
+
 /// A temporary file and a rename keep a half-written file from ever being read.
 fn write_json<T: Serialize>(path: &Path, value: &T) -> std::io::Result<()> {
     let tmp = path.with_extension("tmp");
@@ -1094,6 +1177,40 @@ fn read_listener(path: &Path) -> Listener {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn song(n: usize) -> Track {
+        serde_json::from_value(json!({
+            "id": format!("t{n}"), "title": "", "artist": "", "album": null, "album_id": null,
+            "image": null, "duration_secs": 180.0, "disc": null, "number": null,
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn a_shuffle_grows_at_its_end_and_lets_old_tracks_go() {
+        let mut q = Queue { tracks: (0..50).map(song).collect(), index: 45, active: true, shuffle: true, ..Default::default() };
+        extend_shuffle(&mut q, (50..100).map(song).collect());
+        // 20 played ones kept behind the one playing; it is still the same track.
+        assert_eq!(q.index, SHUFFLE_KEEP_PLAYED);
+        assert_eq!(q.tracks[q.index].id, "t45");
+        assert_eq!(q.tracks.len(), SHUFFLE_KEEP_PLAYED + 55);
+        assert_eq!(q.tracks.last().unwrap().id, "t99");
+        assert!(!q.next_missing, "the next entry was in mpv already");
+    }
+
+    #[test]
+    fn a_shuffle_at_its_last_track_asks_for_the_new_next() {
+        let mut q = Queue { tracks: (0..5).map(song).collect(), index: 4, active: true, shuffle: true, ..Default::default() };
+        extend_shuffle(&mut q, (5..10).map(song).collect());
+        assert_eq!((q.index, q.tracks.len()), (4, 10));
+        assert!(q.next_missing);
+    }
+
+    #[test]
+    fn a_queue_saved_before_the_shuffle_is_not_one() {
+        let q: SavedQueue = serde_json::from_str(r#"{"tracks":[],"index":0,"position_secs":0}"#).unwrap();
+        assert!(!q.shuffle);
+    }
 
     #[test]
     fn a_queue_saved_before_playlists_had_places_still_reads() {
