@@ -49,6 +49,7 @@ function brand(size, { animated = false, big = false } = {}) {
 
 const ICONS = {
   play: '<path d="M8 5v14l11-7z"/>',
+  shuffle: '<path d="M3 7h3.5c2 0 3.2 1 4.4 3l1.9 3.2c1.2 2 2.4 2.8 4.4 2.8H19M3 17h3.5c1.4 0 2.4-.6 3.2-1.7M12.9 8.7c.9-1.1 2-1.7 3.4-1.7H19" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M18 3.5 21.5 7 18 10.5zM18 13.5l3.5 3.5-3.5 3.5z"/>',
   note: '<path d="M10 3.5v11.1a3.4 3.4 0 1 0 2 3.1V8h6V3.5z"/>',
   search: '<circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15 15l5.5 5.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
   radio: '<path d="M5.2 7.6 16.6 3l.7 1.8-7 2.8H19a2 2 0 0 1 2 2V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9.6a2 2 0 0 1 2.2-2zM8 11.5a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4zm6 .5v1.6h5V12zm0 3.4V17h5v-1.6z"/>',
@@ -436,6 +437,7 @@ function musicHome() {
         get('/api/library/playlists').catch(() => []),
         get('/api/library/recent-albums').catch(() => []),
       ]);
+      box.append(el('div', { class: 'toolbar' }, act('shuffle', t('Shuffle my music'), 'primary', shuffleAll)));
       // Playlists first: the ones played on this box latest, then smart, then by name.
       const ordered = [...lists].sort((a, b) => (b.played_at || 0) - (a.played_at || 0)
         || Number(b.smart) - Number(a.smart) || a.name.localeCompare(b.name));
@@ -455,6 +457,18 @@ function musicHome() {
       }
     },
   };
+}
+
+// The whole library, truly at random: songs nobody has played for years turn up next to
+// today's favourites. Guessing what plays before looking is half the fun.
+async function shuffleAll() {
+  try {
+    const tracks = await get('/api/library/random');
+    if (!tracks.length) { toast(t('No music in the library yet.')); return; }
+    await play({ tracks, start: 0 });
+  } catch (e) {
+    toast(t("Can't play: {e}", { e: t(e.message) }));
+  }
 }
 
 /** A playlist as a tile: its cover (or its first track's), or the music tint with a mark. */

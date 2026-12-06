@@ -470,8 +470,18 @@ pub async fn genres(auth: &Auth) -> anyhow::Result<Vec<GenreCount>> {
     auth.get("/api/v1/music/genres").await
 }
 
+/// The whole library in plain random order, the server's `ORDER BY random()`: no weights,
+/// no favourites first, no rule against an artist twice in a row. A new draw each time.
+pub async fn random_tracks(auth: &Auth, limit: u32) -> anyhow::Result<Vec<Track>> {
+    let page: V2Page<V2Track> = auth.get(&format!("/api/v2/tracks/random?limit={limit}&include=contributors,albums")).await?;
+    Ok(tracks_of(page))
+}
+
 async fn resolved(auth: &Auth, path: &str, body: &serde_json::Value) -> anyhow::Result<Vec<Track>> {
-    let resolved: V2Page<V2Track> = auth.send_json_for(reqwest::Method::POST, path, body).await?;
+    Ok(tracks_of(auth.send_json_for(reqwest::Method::POST, path, body).await?))
+}
+
+fn tracks_of(resolved: V2Page<V2Track>) -> Vec<Track> {
     let names = Names::from(&resolved.included);
     let titles: HashMap<String, String> =
         resolved.included.iter().flat_map(|i| i.albums.iter()).map(|a| (a.id.clone(), a.title.clone())).collect();
@@ -487,7 +497,7 @@ async fn resolved(auth: &Auth, path: &str, body: &serde_json::Value) -> anyhow::
     for t in tracks.iter_mut().filter(|t| t.image.is_none()) {
         t.image = t.album_id.as_ref().and_then(|id| covers.get(id).cloned());
     }
-    Ok(tracks)
+    tracks
 }
 
 fn playlist_of(p: V2Playlist, me: &str) -> Playlist {

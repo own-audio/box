@@ -73,7 +73,9 @@ player. In beta: it runs every day on the three boxes below.
   artists, playlists, search with an on-screen keyboard; gapless play. Playlists are
   made and changed on the box too: hold a track, or add an album or what is playing.
   Smart playlists, saved in the apps or from presets (a genre station among them), play
-  with a fresh draw. Home shows playlists, recently played and recently added albums. Play next, add to the queue,
+  with a fresh draw. Home shows playlists, recently played and recently added albums, and
+  **Shuffle my music**: 200 songs drawn from the whole library at random, with no weighting
+  and no favourites first, so forgotten albums turn up too. Play next, add to the queue,
   play all by an artist, and an iPod-like letter strip for fast scrolling in A–Z
   lists.
 - **Audiobooks:** continue listening, all books, authors; resume at the saved second,

@@ -7,6 +7,13 @@ that version's section below as a GitHub Release.
 
 ## [Unreleased]
 
+### Added
+
+- **Shuffle my music** on the music home page: one tap plays 200 songs drawn from the
+  whole library truly at random (the server's random tracks, not a smart playlist), with
+  no weighting by plays or favourites and no rule against an artist twice. A new draw on
+  every tap.
+
 ### Changed
 
 - HARDWARE.md gives every price in euros too, at 25 Kč to the euro.
