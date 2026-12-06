@@ -213,9 +213,11 @@ async fn lib_artist_albums(State(s): State<Arc<AppState>>, Path(id): Path<String
 
 async fn lib_playlists(State(s): State<Arc<AppState>>) -> axum::response::Response {
     let played = s.player.played().await;
+    let places = s.player.places().await;
     answer(library::playlists(&s.auth).await.map(|mut lists| {
         for p in &mut lists {
             p.played_at = played.get(&p.id).copied();
+            p.place = places.get(&p.id).copied().filter(|&i| p.track_count < 0 || (i as i64) < p.track_count);
         }
         lists
     }))

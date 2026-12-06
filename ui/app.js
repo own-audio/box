@@ -55,6 +55,7 @@ const ICONS = {
   radio: '<path d="M5.2 7.6 16.6 3l.7 1.8-7 2.8H19a2 2 0 0 1 2 2V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9.6a2 2 0 0 1 2.2-2zM8 11.5a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4zm6 .5v1.6h5V12zm0 3.4V17h5v-1.6z"/>',
   book: '<path d="M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6.5A2.5 2.5 0 0 1 4 18.5v-13A2.5 2.5 0 0 1 6.5 3zM7 17a1 1 0 0 0 0 2h10v-2z"/>',
   mic: '<path d="M12 2.5a3.5 3.5 0 0 1 3.5 3.5v5a3.5 3.5 0 0 1-7 0V6A3.5 3.5 0 0 1 12 2.5zM6 10.5h1.8a4.2 4.2 0 0 0 8.4 0H18a6 6 0 0 1-5.1 5.9V19H16v2H8v-2h3.1v-2.6A6 6 0 0 1 6 10.5z"/>',
+  spark: '<path d="M12 2.5l2.1 7.4 7.4 2.1-7.4 2.1-2.1 7.4-2.1-7.4L2.5 12l7.4-2.1z"/>',
   heart: '<path d="M12 20.5 4.6 13.3a4.6 4.6 0 0 1 6.5-6.5l.9.9.9-.9a4.6 4.6 0 0 1 6.5 6.5z"/>',
   heartline: '<path d="M12 20.5 4.6 13.3a4.6 4.6 0 0 1 6.5-6.5l.9.9.9-.9a4.6 4.6 0 0 1 6.5 6.5z" fill="none" stroke="currentColor" stroke-width="2"/>',
   pause: '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>',
@@ -431,32 +432,52 @@ function shelf(title, onAll, content) {
 function musicHome() {
   return {
     async render(box) {
-      const [recent, favourites, lists, played] = await Promise.all([
+      const [recent, lists, played, presets] = await Promise.all([
         get('/api/library/albums?sort=added'),
-        get('/api/library/favourites').catch(() => []),
         get('/api/library/playlists').catch(() => []),
         get('/api/library/recent-albums').catch(() => []),
+        get('/api/library/smart-presets').catch(() => []),
       ]);
-      box.append(el('div', { class: 'toolbar' }, act('shuffle', t('Shuffle my music'), 'primary', shuffleAll)));
-      // Playlists first: the ones played on this box latest, then smart, then by name.
+      // What plays at once, in one low row: the shelves below are things to open.
+      const station = presets.find((p) => p.slug === 'genre-station');
+      box.append(el('div', { class: 'chips' },
+        chip('shuffle', t('Shuffle all'), 'primary', shuffleAll),
+        chip('heart', t('Favorites'), '', () => push(favouritesView())),
+        station ? chip('spark', t('Genre station'), '', () => push(genrePicker(station))) : null));
+      // As in books and podcasts: what this person left unfinished, then albums played here.
+      const going = lists.filter((p) => p.place != null && !p.smart).sort((a, b) => (b.played_at || 0) - (a.played_at || 0));
+      if (going.length || played.length) {
+        box.append(shelf(t('Continue listening'), null, el('div', { class: 'hscroll' }, going.map(continueTile), played.map(albumTile))));
+      }
+      // Playlists: the ones played on this box latest, then smart, then by name.
       const ordered = [...lists].sort((a, b) => (b.played_at || 0) - (a.played_at || 0)
         || Number(b.smart) - Number(a.smart) || a.name.localeCompare(b.name));
       if (ordered.length) {
         box.append(shelf(t('Playlists'), () => { stack = [musicSection('playlists')]; render(); },
           el('div', { class: 'hscroll' }, ordered.slice(0, 24).map(playlistTile))));
       }
-      if (played.length) {
-        box.append(shelf(t('Recently played'), null, el('div', { class: 'hscroll' }, played.map(albumTile))));
-      }
       box.append(shelf(t('Recently added'), () => { stack = [musicSection('albums', { sort: 'added' })]; render(); },
         el('div', { class: 'hscroll' }, recent.items.slice(0, 24).map(albumTile))));
-      if (favourites.length) {
-        const rows = el('div', { class: 'rows' },
-          favourites.slice(0, 5).map((t, i) => trackRow(t, i + 1, () => play({ tracks: favourites, start: i }), artistAndAlbum(t))));
-        box.append(shelf(t('Favorites'), () => push(favouritesView()), rows));
-      }
     },
   };
+}
+
+/** A round button with its icon always shown, for the music home's row of quick plays. */
+function chip(name, label, cls, onclick) {
+  const b = el('button', { class: cls, onclick });
+  b.innerHTML = icon(name);
+  b.append(el('span', { text: label }));
+  return b;
+}
+
+/** A playlist left unfinished: how far in, and a tap opens it at "Continue". */
+function continueTile(p) {
+  const n = p.track_count > 0 ? p.track_count : 0;
+  return el('div', { class: 'tile', onclick: () => push(playlistView(p)) },
+    p.image ? cover(p.image, undefined, 'playlist') : placeholder('playlist', 'tint'),
+    n ? el('div', { class: 'bar' }, el('div', { style: `width:${Math.min(100, ((p.place + 1) / n) * 100)}%` })) : null,
+    el('div', { class: 't ellipsis', text: p.name }),
+    el('div', { class: 'a ellipsis muted', text: n ? t('Continue · {t}', { t: `${p.place + 1}/${n}` }) : t('Continue listening') }));
 }
 
 // The whole library, truly at random and without end: songs nobody has played for years

@@ -306,6 +306,16 @@ impl Player {
     }
 
     /// When the listening person last played each playlist on this box.
+    /// The entry each unfinished playlist was left at, the one playing now included.
+    pub async fn places(&self) -> HashMap<String, usize> {
+        let q = self.queue.lock().await;
+        let mut out: HashMap<String, usize> = q.places.iter().map(|(id, p)| (id.clone(), p.index)).collect();
+        if let Some(id) = q.source.clone().filter(|_| q.active || q.restored.is_some()) {
+            out.insert(id, q.index);
+        }
+        out
+    }
+
     pub async fn played(&self) -> HashMap<String, i64> {
         self.queue.lock().await.played.clone()
     }

@@ -68,6 +68,8 @@ pub struct Playlist {
     pub image: Option<String>,
     /// When this box last played it (unix seconds), for the home page's order.
     pub played_at: Option<i64>,
+    /// Where the person left it unfinished (the entry, from 0), for "Continue listening".
+    pub place: Option<usize>,
 }
 
 #[derive(Debug, Serialize)]
@@ -432,6 +434,7 @@ pub async fn playlists(auth: &Auth) -> anyhow::Result<Vec<Playlist>> {
                 smart: true,
                 image: None,
                 played_at: None,
+                place: None,
             })
             .collect(),
         Err(err) => {
@@ -509,6 +512,7 @@ fn playlist_of(p: V2Playlist, me: &str) -> Playlist {
         smart: false,
         image: p.image,
         played_at: None,
+        place: None,
     }
 }
 

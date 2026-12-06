@@ -7,6 +7,14 @@ that version's section below as a GitHub Release.
 
 ## [Unreleased]
 
+### Changed
+
+- The music home is laid out like the books' and the podcasts': a row of quick plays first
+  (Shuffle all, Favorites, Genre station), then "Continue listening" with the playlists
+  left unfinished (how far in, as 3/13) and the albums played here, then playlists and
+  recently added albums. Favorites moved from rows at the bottom to their own button, and
+  the shuffle button is now "Shuffle all".
+
 ## [1.0.0-beta.22] — 2026-12-06
 
 ### Added

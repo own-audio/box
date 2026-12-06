@@ -437,6 +437,12 @@ dd { margin: 0; overflow-wrap: anywhere; }
 
 .subnav { display: flex; gap: 8px; margin-bottom: 14px; }
 .subnav button { min-height: 44px; }
+/* The music home's quick plays: icon and word always, one low row (wraps on a narrow screen). */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.chips button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; font-size: 17px; font-weight: 600; background: var(--btn); }
+.chips button svg { width: 20px; height: 20px; fill: var(--section); flex: none; }
+.chips button.primary { min-height: 44px; padding: 0 16px; font-size: 17px; background: var(--section); color: #fff; }
+.chips button.primary svg { fill: #fff; }
 .shelf-head { display: flex; align-items: center; justify-content: space-between; margin: 6px 0 10px; }
 .shelf-head h3 { margin: 0; font-size: 20px; font-weight: 600; }
 .shelf-head button { min-height: 40px; }
