@@ -7,6 +7,8 @@ that version's section below as a GitHub Release.
 
 ## [Unreleased]
 
+## [1.0.0-beta.22] — 2026-12-06
+
 ### Added
 
 - **Shuffle my music** on the music home page: one tap plays the whole library truly at
