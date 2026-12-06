@@ -7,6 +7,12 @@ that version's section below as a GitHub Release.
 
 ## [Unreleased]
 
+### Added
+
+- A heart on the player: "Like" marks the song playing as a favourite, or takes the mark
+  off, on the account listening; the apps show the same heart (the server's favourites).
+  It shows for music only, not for books, episodes or stations.
+
 ### Changed
 
 - The music home is laid out like the books' and the podcasts': a row of quick plays first

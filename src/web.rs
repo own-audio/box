@@ -55,6 +55,8 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/library/playlists/{id}/remove", post(lib_playlist_remove))
         .route("/api/library/search", get(lib_search))
         .route("/api/library/favourites", get(lib_favourites))
+        .route("/api/library/favourite-ids", get(lib_favourite_ids))
+        .route("/api/library/favourite", post(lib_favourite))
         .route("/api/player/queue", get(player_queue))
         .route("/api/player/jump", post(player_jump))
         .route("/api/player/enqueue", post(player_enqueue))
@@ -288,6 +290,20 @@ async fn lib_playlist_delete(State(s): State<Arc<AppState>>, Path(id): Path<Stri
 
 async fn lib_search(State(s): State<Arc<AppState>>, Query(q): Query<SearchQuery>) -> axum::response::Response {
     answer(library::search(&s.auth, q.q.trim()).await)
+}
+
+async fn lib_favourite_ids(State(s): State<Arc<AppState>>) -> axum::response::Response {
+    answer(library::favourite_ids(&s.auth).await)
+}
+
+#[derive(Deserialize)]
+struct FavouriteRequest {
+    track_id: String,
+    on: bool,
+}
+
+async fn lib_favourite(State(s): State<Arc<AppState>>, Json(req): Json<FavouriteRequest>) -> axum::response::Response {
+    answer(library::set_favourite(&s.auth, &req.track_id, req.on).await.map(|()| json!({ "ok": true })))
 }
 
 async fn lib_favourites(State(s): State<Arc<AppState>>) -> axum::response::Response {

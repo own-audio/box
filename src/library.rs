@@ -629,6 +629,17 @@ pub async fn search(auth: &Auth, query: &str) -> anyhow::Result<SearchResults> {
     })
 }
 
+/// The ids of the songs marked as favourites: the player's heart shows whether one is.
+pub async fn favourite_ids(auth: &Auth) -> anyhow::Result<Vec<String>> {
+    auth.get("/api/v1/music/starred").await
+}
+
+/// Marks a song as a favourite, or takes the mark off; the apps show the same heart.
+pub async fn set_favourite(auth: &Auth, track_id: &str, on: bool) -> anyhow::Result<()> {
+    let path = format!("/api/v2/me/favourites/track/{}", encode(track_id));
+    if on { auth.send_json(reqwest::Method::PUT, &path, &serde_json::json!({})).await } else { auth.delete(&path).await }
+}
+
 /// The songs marked as favourites, in the server's order. The server lists only their ids,
 /// so each is looked up (a few at a time); the list is capped for the screen.
 pub async fn favourites(auth: &Arc<Auth>) -> anyhow::Result<Vec<Track>> {

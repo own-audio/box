@@ -420,6 +420,9 @@ dd { margin: 0; overflow-wrap: anywhere; }
    buttons then move under it together, and scroll there if even that is too narrow. */
 .np-volume { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .np-volume .slider { flex: 1 1 160px; min-width: 0; }
+/* The heart shows in both button styles: it says at a glance whether the song is liked. */
+#np-like svg { display: block; }
+#np-like.on svg { fill: var(--section); }
 .np-actions { display: flex; gap: 12px; flex: 0 1 auto; min-width: 0; margin-left: auto; }
 .vol-icon { color: var(--muted); }
 .vol-icon svg { width: 26px; height: 26px; fill: var(--muted); display: block; }

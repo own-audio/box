@@ -97,6 +97,33 @@ function actify(node, name, label) {
   return node;
 }
 
+// The account's liked songs, as ids: read once, then kept in step with the heart's taps
+// (and read again when someone else signs in, or the box was away from the server).
+let favIds = null;
+let favFor = null;
+let favLoading = false;
+
+/** The heart on the player, for a song (null hides it: a book, an episode, a station). */
+function showLike(tk) {
+  const b = $('np-like');
+  b.hidden = !tk;
+  if (!tk) return;
+  const who = (account && account.id) || '';
+  if ((!favIds || favFor !== who) && !favLoading) {
+    favLoading = true;
+    get('/api/library/favourite-ids')
+      .then((ids) => { favIds = new Set(ids); favFor = who; })
+      .catch(() => {})
+      .finally(() => { favLoading = false; showLike(now && now.track && now.kind === 'music' ? now.track : null); });
+  }
+  const on = !!(favIds && favIds.has(tk.id));
+  b.dataset.track = tk.id;
+  b.classList.toggle('on', on);
+  b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  actify(b, on ? 'heart' : 'heartline', t('Like'));
+  b.disabled = !favIds;
+}
+
 /** The player's own action buttons; their labels change with the language. */
 function labelPlayer() {
   actify($('np-eq'), 'eq', t('Equalizer'));
@@ -3478,6 +3505,7 @@ function renderNow(n, o) {
   const playing = n.state === 'playing';
   const radio = n.kind === 'radio';
   $('np-add').hidden = !!(tk.book_id || tk.podcast_id) || radio;
+  showLike(n.kind === 'music' && !radio ? tk : null);
   // A station: live, so no bar, no times, no previous or next; what it plays underneath.
   for (const id of ['np-bar', 'np-prev', 'np-next', 'nb-prev', 'nb-next', 'nb-progress', 'np-queue']) $(id).hidden = radio;
   document.querySelector('.np-times').hidden = radio;
@@ -3635,6 +3663,21 @@ $('np-prev').addEventListener('click', () => control('previous'));
 $('nb-next').addEventListener('click', () => control('next'));
 $('np-next').addEventListener('click', () => control('next'));
 $('np-add').addEventListener('click', () => { if (now && now.track) openPicker([now.track.id]); });
+$('np-like').addEventListener('click', async () => {
+  const id = $('np-like').dataset.track;
+  if (!id || !favIds) return;
+  const on = !favIds.has(id);
+  // At once on the screen; put back if the server says no.
+  if (on) favIds.add(id); else favIds.delete(id);
+  showLike(now && now.track);
+  try {
+    await post('/api/library/favourite', { track_id: id, on });
+  } catch (e) {
+    if (on) favIds.delete(id); else favIds.add(id);
+    showLike(now && now.track);
+    toast(t(e.message));
+  }
+});
 $('nb-toggle').addEventListener('click', toggleNow);
 $('np-toggle').addEventListener('click', toggleNow);
 $('nb-open').addEventListener('click', () => { $('nowplaying').hidden = false; });
