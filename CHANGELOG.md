@@ -7,6 +7,8 @@ that version's section below as a GitHub Release.
 
 ## [Unreleased]
 
+## [1.0.0-beta.23] — 2026-12-06
+
 ### Added
 
 - A heart on the player: "Like" marks the song playing as a favourite, or takes the mark
